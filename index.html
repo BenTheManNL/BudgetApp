@@ -1009,7 +1009,7 @@
         <div id="acc-in" hidden>
           <p style="margin:0">Ingelogd als <b id="acc-email"></b></p>
           <p class="hint" id="acc-sync" style="margin:4px 0 4px" role="status"></p>
-          <p class="acc-pro" id="acc-pro"></p>
+          <p class="acc-pro" id="acc-pro"></p><p class="acc-pro" id="acc-pro" hidden></p>
           <div class="period-nav"><button class="btn" id="acc-nu">Nu synchroniseren</button><button class="btn" id="acc-uitlog">Uitloggen</button></div>
         </div>
       </div>
@@ -1533,6 +1533,7 @@
     bewaarMeta(); await syncNu();
   }
   const terugUrl = () => location.href.split('#')[0].split('?')[0];
+  const ALLES_GRATIS = true;
   window.__duppieSync = {
     ingelogd: () => !!sessie, email: () => (sessie ? sessie.user.email : ''), status: () => syncStatus, fout: () => syncFout, laatste: () => syncMeta.laatste,
     opStatus: (f) => luisteraars.push(f),
@@ -1541,7 +1542,7 @@
     bank: () => !!(sessie && pro && pro.user === sessie.user.id && pro.bank),
     // De Edge Function heet in Supabase "bank", maar het adres (de slug) werd "super-service"
     bankRoep: (actie, extra) => api('/functions/v1/super-service', { method: 'POST', auth: actie !== 'sessie', body: Object.assign({ actie }, extra || {}) }),
-    pro: proGeldig, proTot: () => (proGeldig() && pro.tot) || null, proVerlopen: () => !!(sessie && pro && pro.user === sessie.user.id && pro.aan && !proGeldig()), haalPro,
+    pro: () => ALLES_GRATIS || proGeldig(), proTot: () => (proGeldig() && pro.tot) || null, proVerlopen: () => !!(sessie && pro && pro.user === sessie.user.id && pro.aan && !proGeldig()), haalPro,
     async registreer(email, ww) {
       const r = await api('/auth/v1/signup?redirect_to=' + encodeURIComponent(terugUrl()), { method: 'POST', auth: false, body: { email, password: ww } });
       if (r && r.access_token) { zetSessie(r); haalPro(); return naInloggen(); }
