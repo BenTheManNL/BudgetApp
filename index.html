@@ -763,7 +763,7 @@
       </div>
 
       <section class="card" id="saldo-kaart">
-        <div class="card-h"><h2>Saldo <span class="pro-pil" hidden>Pro</span></h2><span class="saldo-nu" id="saldo-nu" hidden></span></div>
+        <div class="card-h"><h2>Saldo</h2><span class="saldo-nu" id="saldo-nu" hidden></span></div>
         <p class="hint" id="saldo-sub" style="margin:0 0 12px">Vergelijk wat er op je bank staat met wat Duppie verwacht.</p>
         <button type="button" class="btn kan-knop" id="saldo-open" style="margin-top:0"><span aria-hidden="true">🏦</span>Saldo checken</button>
       </section>
@@ -1276,7 +1276,6 @@
     <ul class="pro-lijst">
       <li><b>📷 Bon scannen</b><span>Maak een foto van je bonnetje en Duppie vult de uitgave in, met alle artikelen.</span></li>
       <li><b>🔎 Zoeken</b><span>Vind elke uitgave terug in al je periodes, bijvoorbeeld alles bij de Jumbo.</span></li>
-      <li><b>🏦 Saldo</b><span>Vergelijk je banksaldo met Duppie en zie meteen of je een uitgave bent vergeten.</span></li>
       <li><b>🤔 Kan ik dit betalen?</b><span>Zie vooraf wat een aankoop doet met deze week en de weken die nog komen.</span></li>
     </ul>
     <p class="pro-staat" id="pro-staat"></p>
@@ -2722,7 +2721,7 @@
       + (state.saldoBuffer ? ' Buffer: ' + minEur(state.saldoBuffer) + '.' : '');
   }
   naRender.push(renderSaldoKaart);
-  $('saldo-open').addEventListener('click', () => { if (vraagPro()) saldoOpen(); });
+  $('saldo-open').addEventListener('click', saldoOpen);
   $('saldo-in').addEventListener('input', saldoRekenen);
   $('saldo-reset').addEventListener('click', () => { state.saldoBuffer = 0; changed(); saldoRekenen(); renderSaldoKaart(); showNotice('Je buffer is weggehaald.'); });
   $('saldo-dicht').addEventListener('click', saldoDicht);
