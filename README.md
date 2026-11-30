@@ -6,9 +6,7 @@ Je ziet in één oogopslag wat je deze week nog kunt uitgeven.
 **👉 Gebruik de app:** [mijnduppie.nl](https://mijnduppie.nl/)
 *(open de link op je telefoon en zet hem op je beginscherm, zie hieronder)*
 
-
-https://github.com/user-attachments/assets/1524be34-b17e-4754-86d6-15c872b5c010
-
+https://github.com/user-attachments/assets/e08f3ff5-abd5-402c-a07f-4ac71ce80009
 
 <p>
   <img src="docs/app-overzicht.png" width="250" alt="Overzicht: een grote cirkel voor boodschappen en kleine cirkels voor eigen invulling en sparen">
