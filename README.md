@@ -3,7 +3,7 @@
 **Duppie** is een gratis, eenvoudige budget-app voor je telefoon, gebaseerd op de **potjesmethode**.
 Je ziet in één oogopslag wat je deze week nog kunt uitgeven.
 
-**👉 Gebruik de app:** [benthemannl.github.io/BudgetApp](https://benthemannl.github.io/BudgetApp/)
+**👉 Gebruik de app:** [mijnduppie.nl](https://mijnduppie.nl/)
 *(open de link op je telefoon en zet hem op je beginscherm, zie hieronder)*
 
 <p>
