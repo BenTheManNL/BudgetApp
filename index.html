@@ -239,6 +239,9 @@
   @media (max-width: 420px) { .arow .rest { padding-left: 8px; } }
   .arow .rest input { border: 1.5px solid var(--line); background: var(--surface); border-radius: 9px; padding: 5px 8px; text-align: right; font-variant-numeric: tabular-nums; width: 100%; }
   .arow .rest .info.ok { color: var(--ok); font-weight: 600; }
+  .arow .startrij { grid-template-columns: 78px 150px; }
+  .arow .startrij input[type="date"] { text-align: left; min-height: 36px; }
+  .arow.gepland > :not(.startrij) { opacity: .5; }
   @media (min-width: 760px) { .editors { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; } .col { display: flex; flex-direction: column; gap: 14px; } }
   @media (max-width: 759px) {
     .editors { display: flex; flex-direction: column; gap: 14px; }
@@ -1682,6 +1685,7 @@
         if (p.soort === 'extra') { q.datum = typeof p.datum === 'string' ? p.datum : ''; if (p.bank === true) q.bank = true; }
         if (p.soort === 'vast' || p.soort === 'aflossing' || p.soort === 'inkomsten') { const d = Number(p.dag); q.dag = Number.isInteger(d) && d >= 1 && d <= 31 ? d : null; }
         if (p.soort === 'aflossing') q.rest = p.rest === null || p.rest === undefined || p.rest === '' || !Number.isFinite(Number(p.rest)) ? null : Math.max(0, r2(Number(p.rest)));
+        if (p.soort === 'aflossing' && /^\d{4}-\d{2}-\d{2}$/.test(p.vanaf || '')) q.vanaf = p.vanaf;
         return q;
       }),
       uitgaven: (Array.isArray(o.uitgaven) ? o.uitgaven : []).filter((u) => u && typeof u === 'object').map((u) => ({
@@ -1731,9 +1735,10 @@
         ? { doelId: o.spaarGeboekt.doelId, bedrag: r2(Number(o.spaarGeboekt.bedrag)) } : null,
     };
   }
+  function postActief(p, s) { return !p.vanaf || p.vanaf < s.eind; }
 
   function totalen(s) {
-    const som = (k) => r2(s.posten.filter((p) => p.soort === k).reduce((a, p) => a + p.bedrag, 0));
+    const som = (k) => r2(s.posten.filter((p) => p.soort === k && postActief(p, s)).reduce((a, p) => a + p.bedrag, 0));
     const inkomstenVast = som('inkomsten'), extra = som('extra'), vastAlleen = som('vast'), aflossing = som('aflossing'), tijdelijk = som('tijdelijk');
     const inkomsten = r2(inkomstenVast + extra);
     const vast = r2(vastAlleen + aflossing);
@@ -1898,7 +1903,9 @@
     if (p.rest <= 0) return { text: '🎉 Afgelost!', ok: true };
     if (p.bedrag <= 0) return { text: 'Vul het bedrag per periode in', ok: false };
     const n = Math.ceil(r2(p.rest / p.bedrag - 0.0001));
-    let eind = state.eind; for (let i = 1; i < n; i++) eind = addMonth(eind);
+    let eind = state.eind;
+    while (p.vanaf && eind <= p.vanaf) eind = addMonth(eind); // nog niet begonnen: tel vanaf de periode van de startdatum
+    for (let i = 1; i < n; i++) eind = addMonth(eind);
     const d = new Date(parseISO(eind));
     return { text: 'Nog ' + n + (n === 1 ? ' termijn' : ' termijnen') + ' · schuldvrij rond ' + d.getUTCDate() + ' ' + MAANDEN[d.getUTCMonth()] + ' ' + d.getUTCFullYear(), ok: n <= 1 };
   }
@@ -1929,7 +1936,7 @@
     const rij = document.createElement('div'); rij.className = 'rest dagrij';
     const lab = document.createElement('span'); lab.textContent = label || 'Afschrijving';
     const info = document.createElement('span'); info.className = 'info';
-    const upd = () => { const d = afschrijfDatum(state, p.dag); info.textContent = p.dag ? (d ? 'deze periode op ' + kortDag(d) : 'valt niet in deze periode') : 'kies de dag van de maand'; };
+    const upd = () => { const d = afschrijfDatum(state, p.dag); info.textContent = !postActief(p, state) ? 'begint pas in een volgende periode' : p.dag ? (d ? 'deze periode op ' + kortDag(d) : 'valt niet in deze periode') : 'kies de dag van de maand'; };
     rij.append(lab, dagKeuze(p, upd), info); upd();
     return { rij, upd };
   }
@@ -1976,7 +1983,7 @@
   function renderAfschrijvingen() {
     if (!state) return;
     const vandaagIso = vandaag();
-    const items = state.posten.filter((p) => (p.soort === 'vast' || p.soort === 'aflossing') && p.bedrag > 0);
+    const items = state.posten.filter((p) => (p.soort === 'vast' || p.soort === 'aflossing') && p.bedrag > 0 && postActief(p, state));
     const metDatum = items.map((p) => ({ p, datum: afschrijfDatum(state, p.dag) })).filter((x) => x.datum).sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0));
     const zonder = items.filter((p) => !p.dag).length;
     // Afgevinkt = betaald. Alles wat niet is afgevinkt telt mee bij "nog af te schrijven", ook als de datum al voorbij is.
@@ -2023,7 +2030,7 @@
     $('afs-zonder').hidden = !zonder;
     $('afs-zonder').textContent = zonder + (zonder === 1 ? ' vaste last heeft' : ' vaste lasten hebben') + ' nog geen afschrijfdag. Vul die in bij Budget.';
   }
-
+  
   function aflosEl(p) {
     const li = document.createElement('li'); li.className = 'arow'; li.dataset.id = p.id;
     const top = rowEl(p, 'div');
@@ -2040,9 +2047,18 @@
     function upd() { const i = aflosInfo(p); info.textContent = i.text; info.classList.toggle('ok', i.ok); }
     li._upd = upd; upd();
     rest.append(lab, inp, info);
+    // Begint op: voor een aflossing die pas in een latere periode start
+    const start = document.createElement('div'); start.className = 'rest startrij';
+    const sLab = document.createElement('span'); sLab.textContent = 'Begint op';
+    const sInp = document.createElement('input'); sInp.type = 'date'; sInp.value = p.vanaf || ''; sInp.disabled = readOnly;
+    sInp.setAttribute('aria-label', 'Begint op ' + (p.naam || ''));
+    const sInfo = document.createElement('span'); sInfo.className = 'info';
+    const sUpd = () => { sInfo.textContent = !p.vanaf ? 'leeg laten als hij nu al loopt' : postActief(p, state) ? 'telt mee in deze periode' : 'telt nog niet mee in deze periode'; };
+    sInp.addEventListener('change', () => { if (sInp.value) p.vanaf = sInp.value; else delete p.vanaf; renderAll(); changed(); });
+    start.append(sLab, sInp, sInfo); sUpd();
     const dr = dagRegel(p);
-    li._upd = () => { upd(); dr.upd(); }; li._upd();
-    li.append(top, rest, dr.rij);
+    li._upd = () => { upd(); dr.upd(); sUpd(); li.classList.toggle('gepland', !postActief(p, state)); }; li._upd();
+    li.append(top, rest, dr.rij, start);
     return li;
   }
 
@@ -2432,7 +2448,7 @@
   // ---------- klopt mijn saldo? ----------
   // Wat hoort er volgens Duppie nu nog op je betaalrekening te staan?
   function saldoVerwacht() {
-    const t = totalen(state), vl = (p) => (p.soort === 'vast' || p.soort === 'aflossing') && p.bedrag > 0;
+    const t = totalen(state), vl = (p) => (p.soort === 'vast' || p.soort === 'aflossing') && p.bedrag > 0 && postActief(p, state);
     const nogAf = r2(state.posten.filter((p) => vl(p) && p.dag && afschrijfDatum(state, p.dag) && state.betaald[p.id] !== true).reduce((a, p) => a + p.bedrag, 0));
     const zonderDag = state.posten.filter((p) => vl(p) && !p.dag).length;
     const regels = [
@@ -2595,7 +2611,7 @@
         const tw = woorden(t.naam + ' ' + t.omschrijving);
         const geleerdVast = state.posten.find((p) => p.id === geleerd(state.bankVast, t.naam || t.omschrijving) && state.betaald[p.id] !== true);
         const vast = geleerdVast || state.posten.find((p) => p.soort === 'tijdelijk' && p.bedrag > 0 && state.betaald[p.id] !== true && Math.abs(p.bedrag - t.bedrag) < 0.01 && [...woorden(p.naam)].some((w) => tw.has(w)))
-          || state.posten.find((p) => (p.soort === 'vast' || p.soort === 'aflossing') && state.betaald[p.id] !== true && Math.abs(p.bedrag - t.bedrag) < 0.01
+          || state.posten.find((p) => (p.soort === 'vast' || p.soort === 'aflossing') && postActief(p, state) && state.betaald[p.id] !== true && Math.abs(p.bedrag - t.bedrag) < 0.01
           && ([...woorden(p.naam)].some((w) => tw.has(w)) || (p.dag && afschrijfDatum(state, p.dag) && dagenTussen(afschrijfDatum(state, p.dag), t.datum) <= 7)));
         if (vast) { state.betaald[vast.id] = true; state.bankVast[bankSleutel(t.naam || t.omschrijving)] = vast.id; grijzeRegel(t, vast); tel.vast++; continue; }
         // Een vaste last die je zelf al had afgevinkt: zelfde bedrag en de naam lijkt erop, dan niet nog eens als uitgave
@@ -2859,6 +2875,7 @@
     const afgelost = [];
     state.posten = state.posten.filter((p) => p.soort !== 'tijdelijk' && p.soort !== 'extra').filter((p) => {
       if (p.soort !== 'aflossing' || p.rest === null) return true;
+      if (p.vanaf && p.vanaf >= state.start) return true; // nog niet begonnen: niets afgelost
       p.rest = Math.max(0, r2(p.rest - p.bedrag));
       if (p.rest <= 0) { afgelost.push(p.naam || 'Een aflossing'); return false; }
       if (p.rest < p.bedrag) p.bedrag = p.rest;
@@ -3634,7 +3651,7 @@
   function renderBinnenkort() {
     const box = $('binnenkort'), nu = vandaag(), t0 = parseISO(nu);
     const lijst = buren().next || state.voorbeeld ? [] : state.posten
-      .filter((p) => (p.soort === 'vast' || p.soort === 'aflossing') && p.bedrag > 0 && p.dag && state.betaald[p.id] !== true)
+      .filter((p) => (p.soort === 'vast' || p.soort === 'aflossing') && p.bedrag > 0 && postActief(p, state) && p.dag && state.betaald[p.id] !== true)
       .map((p) => ({ p, d: afschrijfDatum(state, p.dag) }))
       .filter((x) => x.d && x.d >= nu && (parseISO(x.d) - t0) / 86400000 <= 2)
       .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
